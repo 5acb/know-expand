@@ -991,9 +991,11 @@ async def run(state: PipelineState, cfg: Config) -> None:
 
     failed = 0
     succeeded = 0
+    failed_ids: list[str] = []
     for domain, result in zip(domains, raw_results):
         if isinstance(result, Exception):
             failed += 1
+            failed_ids.append(domain["id"])
             emit({
                 "event": "s4_domain_failed",
                 "domain_id": domain["id"],
@@ -1002,10 +1004,14 @@ async def run(state: PipelineState, cfg: Config) -> None:
         else:
             succeeded += 1
 
+    if failed_ids:
+        _logger.warning("s5: %d domain(s) failed to produce content: %s", len(failed_ids), ", ".join(failed_ids))
+
     mark_stage_complete(state_dir, 5)
     emit({
         "event": "s5_research_complete",
         "stage": 5,
         "domains_succeeded": succeeded,
         "domains_failed": failed,
+        "domains_failed_ids": failed_ids,
     })
